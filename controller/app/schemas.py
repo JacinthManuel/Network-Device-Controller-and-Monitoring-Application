@@ -1,0 +1,120 @@
+import ipaddress
+import re
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+DeviceType = Literal["access_point", "switch", "router", "gateway"]
+MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
+
+
+def _clean_ip(value: str) -> str:
+    try:
+        return str(ipaddress.IPv4Address(value.strip()))
+    except ValueError:
+        raise ValueError("must be a valid IPv4 address")
+
+
+class ConfigFields(BaseModel):
+    """Editable configuration fields (all optional)."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: Optional[str] = Field(None, min_length=1, max_length=64)
+    mac_address: Optional[str] = None
+    ssid: Optional[str] = Field(None, min_length=1, max_length=32)
+    vlan_id: Optional[int] = Field(None, ge=1, le=4094)
+    location: Optional[str] = Field(None, max_length=128)
+    device_type: Optional[DeviceType] = None
+
+    @field_validator("mac_address")
+    @classmethod
+    def _mac(cls, v):
+        if v is None:
+            return v
+        if not MAC_RE.match(v):
+            raise ValueError("must look like AA:BB:CC:DD:EE:FF")
+        return v.replace("-", ":").upper()
+
+
+class DeviceCreate(ConfigFields):
+    ip_address: str
+    device_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
+
+    @field_validator("ip_address")
+    @classmethod
+    def _ip(cls, v):
+        return _clean_ip(v)
+
+
+class DeviceUpdate(ConfigFields):
+    # Accepted only so a UI can send the whole object back; a changed IP is rejected.
+    ip_address: Optional[str] = None
+
+    @field_validator("ip_address")
+    @classmethod
+    def _ip(cls, v):
+        return None if v is None else _clean_ip(v)
+
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("at least one field must be provided")
+        return self
+
+
+class ConfigUpdate(ConfigFields):
+    @model_validator(mode="after")
+    def _not_empty(self):
+        if not self.model_fields_set:
+            raise ValueError("at least one field must be provided")
+        return self
+
+
+class DeviceOut(BaseModel):
+    id: int
+    device_id: str
+    ip_address: str
+    name: Optional[str]
+    mac_address: Optional[str]
+    ssid: Optional[str]
+    vlan_id: Optional[int]
+    location: Optional[str]
+    device_type: Optional[str]
+    desired_version: int
+    applied_version: int
+    sync_status: str
+    health: str
+    consecutive_failures: int
+    last_seen_at: Optional[str]
+    created_at: str
+    updated_at: str
+
+
+class ConfigOut(BaseModel):
+    name: Optional[str]
+    mac_address: Optional[str]
+    ssid: Optional[str]
+    vlan_id: Optional[int]
+    location: Optional[str]
+    device_type: Optional[str]
+    desired_version: int
+    applied_version: int
+    sync_status: str
+    source: str  # "controller" today; Day 6 adds the live device copy
+
+
+class HistoryOut(BaseModel):
+    id: int
+    status: str
+    detail: Optional[str]
+    recorded_at: str
+
+
+class SummaryOut(BaseModel):
+    total: int
+    online: int
+    offline: int
+    unknown: int
+    synced: int
+    out_of_sync: int
+    device_unreachable: int

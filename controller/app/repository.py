@@ -1,0 +1,81 @@
+"""Database access only. No business rules and no commits (services commit)."""
+import sqlite3
+from datetime import datetime, timezone
+from typing import Optional
+
+CONFIG_COLUMNS = ("name", "mac_address", "ssid", "vlan_id", "location", "device_type")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def list_devices(conn: sqlite3.Connection):
+    return conn.execute("SELECT * FROM devices ORDER BY id").fetchall()
+
+
+def get_device(conn: sqlite3.Connection, pk: int) -> Optional[sqlite3.Row]:
+    return conn.execute("SELECT * FROM devices WHERE id = ?", (pk,)).fetchone()
+
+
+def find_conflict(conn, ip_address: str, device_id: str):
+    return conn.execute(
+        "SELECT id, ip_address, device_id FROM devices WHERE ip_address = ? OR device_id = ?",
+        (ip_address, device_id),
+    ).fetchone()
+
+
+def insert_device(conn, data: dict) -> int:
+    ts = now()
+    cur = conn.execute(
+        """INSERT INTO devices (device_id, ip_address, name, mac_address, ssid, vlan_id,
+                                location, device_type, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (data["device_id"], data["ip_address"], data.get("name"), data.get("mac_address"),
+         data.get("ssid"), data.get("vlan_id"), data.get("location"),
+         data.get("device_type"), ts, ts),
+    )
+    return cur.lastrowid
+
+
+def update_config(conn, pk: int, fields: dict) -> None:
+    cols = [c for c in CONFIG_COLUMNS if c in fields]  # whitelist, never user input
+    sets = ", ".join(f"{c} = ?" for c in cols)
+    conn.execute(
+        f"UPDATE devices SET {sets}, desired_version = desired_version + 1, "
+        f"sync_status = 'out_of_sync', updated_at = ? WHERE id = ?",
+        [*(fields[c] for c in cols), now(), pk],
+    )
+
+
+def delete_device(conn, pk: int) -> None:
+    conn.execute("DELETE FROM devices WHERE id = ?", (pk,))
+
+
+def add_history(conn, pk: int, status: str, detail: Optional[str] = None) -> None:
+    conn.execute(
+        "INSERT INTO status_history (device_pk, status, detail, recorded_at) VALUES (?, ?, ?, ?)",
+        (pk, status, detail, now()),
+    )
+
+
+def list_history(conn, pk: int, limit: int):
+    return conn.execute(
+        "SELECT id, status, detail, recorded_at FROM status_history "
+        "WHERE device_pk = ? ORDER BY id DESC LIMIT ?",
+        (pk, limit),
+    ).fetchall()
+
+
+def summary_counts(conn) -> dict:
+    row = conn.execute(
+        """SELECT COUNT(*) AS total,
+                  COALESCE(SUM(health = 'online'), 0)  AS online,
+                  COALESCE(SUM(health = 'offline'), 0) AS offline,
+                  COALESCE(SUM(health = 'unknown'), 0) AS unknown,
+                  COALESCE(SUM(sync_status = 'synced'), 0)             AS synced,
+                  COALESCE(SUM(sync_status = 'out_of_sync'), 0)        AS out_of_sync,
+                  COALESCE(SUM(sync_status = 'device_unreachable'), 0) AS device_unreachable
+           FROM devices"""
+    ).fetchone()
+    return dict(row)

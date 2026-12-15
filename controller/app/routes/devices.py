@@ -1,0 +1,52 @@
+import sqlite3
+
+from fastapi import APIRouter, Depends, Query, Response
+
+from .. import services
+from ..db import get_db
+from ..schemas import (ConfigOut, ConfigUpdate, DeviceCreate, DeviceOut,
+                       DeviceUpdate, HistoryOut)
+
+router = APIRouter(prefix="/api/devices", tags=["devices"])
+
+
+@router.get("", response_model=list[DeviceOut])
+def list_devices(conn: sqlite3.Connection = Depends(get_db)):
+    return services.list_devices(conn)
+
+
+@router.post("", response_model=DeviceOut, status_code=201)
+def onboard_device(payload: DeviceCreate, conn: sqlite3.Connection = Depends(get_db)):
+    return services.onboard_device(conn, payload)
+
+
+@router.get("/{device_pk}", response_model=DeviceOut)
+def get_device(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
+    return services.get_device(conn, device_pk)
+
+
+@router.put("/{device_pk}", response_model=DeviceOut)
+def update_device(device_pk: int, payload: DeviceUpdate, conn: sqlite3.Connection = Depends(get_db)):
+    return services.update_device(conn, device_pk, payload)
+
+
+@router.delete("/{device_pk}", status_code=204)
+def delete_device(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
+    services.delete_device(conn, device_pk)
+    return Response(status_code=204)
+
+
+@router.get("/{device_pk}/config", response_model=ConfigOut)
+def get_config(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
+    return services.get_config(conn, device_pk)
+
+
+@router.put("/{device_pk}/config", response_model=ConfigOut)
+def update_config(device_pk: int, payload: ConfigUpdate, conn: sqlite3.Connection = Depends(get_db)):
+    return services.update_config(conn, device_pk, payload)
+
+
+@router.get("/{device_pk}/history", response_model=list[HistoryOut])
+def get_history(device_pk: int, limit: int = Query(100, ge=1, le=500),
+                conn: sqlite3.Connection = Depends(get_db)):
+    return services.get_history(conn, device_pk, limit)
