@@ -1,0 +1,23 @@
+services:
+  controller:
+    build:
+      context: .
+      dockerfile: controller/Dockerfile
+    ports: ["8000:8000"]
+    environment:
+      DB_PATH: /data/controller.db
+      LOG_LEVEL: INFO
+      CORS_ORIGINS: http://localhost:3000
+    volumes: [controller_data:/data]
+    networks:
+      ctrlnet:
+        ipv4_address: 172.28.0.2
+
+networks:
+  ctrlnet:
+    driver: bridge
+    ipam:
+      config: [{ subnet: 172.28.0.0/24 }]
+
+volumes:
+  controller_data: {}
