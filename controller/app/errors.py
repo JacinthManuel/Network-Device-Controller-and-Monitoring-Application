@@ -20,3 +20,13 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     status_code = 409
     error = "conflict"
+
+
+class DeviceUnreachableError(AppError):
+    status_code = 502
+    error = "device_unreachable"
+
+
+class DeviceTimeoutError(AppError):
+    status_code = 504
+    error = "device_timeout"
