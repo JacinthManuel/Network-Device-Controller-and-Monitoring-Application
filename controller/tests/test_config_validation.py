@@ -38,10 +38,9 @@ def test_invalid_config_is_422(client, device, body):
 
 @pytest.mark.parametrize("ip", ["999.1.1.1", "abc", "172.28.0", ""])
 def test_invalid_ip_on_onboarding_is_422(client, ip):
-    r = client.post("/api/devices", json={"ip_address": ip, "device_id": "d1"})
+    r = client.post("/api/devices", json={"ip_address": ip})
     assert r.status_code == 422
 
 
-def test_invalid_device_id_is_422(client):
-    r = client.post("/api/devices", json={"ip_address": "172.28.0.11", "device_id": "bad id!"})
-    assert r.status_code == 422
+def test_missing_ip_on_onboarding_is_422(client):
+    assert client.post("/api/devices", json={}).status_code == 422

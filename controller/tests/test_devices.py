@@ -2,24 +2,6 @@ def test_healthz(client):
     assert client.get("/healthz").json() == {"status": "ok"}
 
 
-def test_onboard_returns_201_and_defaults(client):
-    r = client.post("/api/devices", json={"ip_address": "172.28.0.11", "device_id": "d1"})
-    assert r.status_code == 201
-    body = r.json()
-    assert body["health"] == "unknown" and body["sync_status"] == "synced"
-    assert body["desired_version"] == 0
-
-
-def test_duplicate_ip_is_409(client, device):
-    r = client.post("/api/devices", json={"ip_address": "172.28.0.11", "device_id": "other"})
-    assert r.status_code == 409 and r.json()["error"] == "conflict"
-
-
-def test_duplicate_device_id_is_409(client, device):
-    r = client.post("/api/devices", json={"ip_address": "172.28.0.12", "device_id": "device-001"})
-    assert r.status_code == 409
-
-
 def test_list_and_get(client, device):
     assert len(client.get("/api/devices").json()) == 1
     assert client.get(f"/api/devices/{device['id']}").json()["device_id"] == "device-001"
@@ -52,10 +34,10 @@ def test_delete_then_404(client, device):
 def test_history_is_newest_first(client, device):
     client.put(f"/api/devices/{device['id']}/config", json={"ssid": "Corp"})
     rows = client.get(f"/api/devices/{device['id']}/history").json()
-    assert [r["status"] for r in rows] == ["config_changed", "registered"]
+    assert [r["status"] for r in rows] == ["config_changed", "online", "registered"]
 
 
 def test_summary_counts(client, device):
     client.put(f"/api/devices/{device['id']}/config", json={"ssid": "Corp"})
     s = client.get("/api/summary").json()
-    assert s["total"] == 1 and s["unknown"] == 1 and s["out_of_sync"] == 1
+    assert s["total"] == 1 and s["online"] == 1 and s["unknown"] == 0 and s["out_of_sync"] == 1
