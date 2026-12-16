@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package wlan.device.v1;
+
+// Contract between the controller (client) and each simulated device (server).
+// Only this file is committed; Python stubs are generated during the Docker build.
+
+service DeviceService {
+  // Identity and basic details of the device.
+  rpc GetDeviceInfo(GetDeviceInfoRequest) returns (DeviceInfo);
+  // Controller pushes the desired configuration to the device.
+  rpc ApplyConfiguration(ApplyConfigurationRequest) returns (ApplyConfigurationResponse);
+  // Controller reads the configuration the device is actually running.
+  rpc GetConfiguration(GetConfigurationRequest) returns (DeviceConfiguration);
+  // Periodic health check.
+  rpc Echo(EchoRequest) returns (EchoResponse);
+}
+
+message GetDeviceInfoRequest {}
+
+message DeviceInfo {
+  string device_id = 1;         // value of the DEVICE_ID environment variable
+  string model = 2;
+  string firmware_version = 3;
+  string hostname = 4;
+  int64 uptime_seconds = 5;
+  int64 config_version = 6;     // version currently applied on the device
+}
+
+// Empty string / 0 means "not set".
+message DeviceConfiguration {
+  string name = 1;
+  string mac_address = 2;
+  string ssid = 3;
+  int32 vlan_id = 4;            // 1-4094, or 0 for unset
+  string location = 5;
+  string device_type = 6;
+  int64 version = 7;            // controller's desired_version
+  string updated_at = 8;        // set by the device (ISO 8601 UTC)
+}
+
+message ApplyConfigurationRequest {
+  DeviceConfiguration config = 1;
+}
+
+message ApplyConfigurationResponse {
+  bool success = 1;
+  int64 applied_version = 2;    // version the device now runs
+  string message = 3;
+  string applied_at = 4;
+}
+
+message GetConfigurationRequest {}
+
+message EchoRequest {
+  string message = 1;
+}
+
+message EchoResponse {
+  string message = 1;           // echoes the request message
+  string device_id = 2;
+  int64 received_at_ms = 3;     // device clock, unix milliseconds
+}
