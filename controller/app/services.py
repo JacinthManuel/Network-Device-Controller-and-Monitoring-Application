@@ -1,9 +1,10 @@
-"""Business rules. Routes call this layer; this layer calls the repository."""
+"""Business rules. Routes call this layer; this layer calls the repository and gRPC client."""
 import logging
 import sqlite3
 
 from . import repository as repo
 from .errors import BadRequestError, ConflictError, NotFoundError
+from .grpc_client import DeviceClient
 from .schemas import ConfigUpdate, DeviceCreate, DeviceUpdate
 
 log = logging.getLogger("controller.services")
@@ -24,19 +25,47 @@ def get_device(conn, pk: int):
     return dict(_require(conn, pk))
 
 
-def onboard_device(conn, payload: DeviceCreate):
-    clash = repo.find_conflict(conn, payload.ip_address, payload.device_id)
-    if clash:
-        what = "IP address" if clash["ip_address"] == payload.ip_address else "DEVICE_ID"
-        raise ConflictError(f"A device with this {what} is already registered (id={clash['id']})")
+def onboard_device(conn, payload: DeviceCreate, client: DeviceClient):
+    ip = payload.ip_address
+
+    # 1. Cheap check first: no network call for an IP we already know.
+    known = repo.find_by_ip(conn, ip)
+    if known:
+        raise ConflictError(f"A device with IP address {ip} is already registered (id={known['id']})")
+
+    # 2. gRPC handshake. Raises DeviceUnreachableError (502) or DeviceTimeoutError (504).
+    info = client.get_device_info(ip)
+
+    # 3. The identity comes from the device, so this check can only happen now.
+    known = repo.find_by_device_id(conn, info.device_id)
+    if known:
+        raise ConflictError(
+            f"Device {info.device_id} is already registered with IP {known['ip_address']} "
+            f"(id={known['id']})")
+
+    # 4. Store it. Any config fields supplied by the user are desired config to push on Day 6.
+    extra = payload.model_dump(exclude={"ip_address"}, exclude_unset=True)
+    data = {
+        **extra,
+        "ip_address": ip,
+        "device_id": info.device_id,
+        "name": extra.get("name") or info.device_id,
+        "model": info.model,
+        "firmware_version": info.firmware_version,
+        "hostname": info.hostname,
+        "applied_version": info.config_version,
+        "desired_version": info.config_version + (1 if len(extra) > 0 else 0),
+        "sync_status": "out_of_sync" if extra else "synced",
+    }
     try:
-        pk = repo.insert_device(conn, payload.model_dump())
-        repo.add_history(conn, pk, "registered", "Device onboarded")
+        pk = repo.insert_device(conn, data)
+        repo.add_history(conn, pk, "registered", f"Onboarded via gRPC handshake ({info.device_id})")
+        repo.add_history(conn, pk, "online", "Device answered GetDeviceInfo")
         conn.commit()
     except sqlite3.IntegrityError:
         conn.rollback()
         raise ConflictError("Device with this IP address or DEVICE_ID already exists")
-    log.info("event=device_onboarded id=%s device_id=%s ip=%s", pk, payload.device_id, payload.ip_address)
+    log.info("event=device_onboarded id=%s device_id=%s ip=%s", pk, info.device_id, ip)
     return dict(repo.get_device(conn, pk))
 
 

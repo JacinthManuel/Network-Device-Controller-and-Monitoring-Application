@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from .. import services
 from ..db import get_db
+from ..dependencies import get_device_client
+from ..grpc_client import DeviceClient
 from ..schemas import (ConfigOut, ConfigUpdate, DeviceCreate, DeviceOut,
                        DeviceUpdate, HistoryOut)
 
@@ -16,8 +18,9 @@ def list_devices(conn: sqlite3.Connection = Depends(get_db)):
 
 
 @router.post("", response_model=DeviceOut, status_code=201)
-def onboard_device(payload: DeviceCreate, conn: sqlite3.Connection = Depends(get_db)):
-    return services.onboard_device(conn, payload)
+def onboard_device(payload: DeviceCreate, conn: sqlite3.Connection = Depends(get_db),
+                   client: DeviceClient = Depends(get_device_client)):
+    return services.onboard_device(conn, payload, client)
 
 
 @router.get("/{device_pk}", response_model=DeviceOut)

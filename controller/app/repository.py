@@ -18,22 +18,26 @@ def get_device(conn: sqlite3.Connection, pk: int) -> Optional[sqlite3.Row]:
     return conn.execute("SELECT * FROM devices WHERE id = ?", (pk,)).fetchone()
 
 
-def find_conflict(conn, ip_address: str, device_id: str):
-    return conn.execute(
-        "SELECT id, ip_address, device_id FROM devices WHERE ip_address = ? OR device_id = ?",
-        (ip_address, device_id),
-    ).fetchone()
+def find_by_ip(conn, ip_address: str):
+    return conn.execute("SELECT * FROM devices WHERE ip_address = ?", (ip_address,)).fetchone()
 
 
-def insert_device(conn, data: dict) -> int:
+def find_by_device_id(conn, device_id: str):
+    return conn.execute("SELECT * FROM devices WHERE device_id = ?", (device_id,)).fetchone()
+
+
+def insert_device(conn, d: dict) -> int:
+    """Insert a device that has just answered the gRPC handshake (so it starts online)."""
     ts = now()
     cur = conn.execute(
-        """INSERT INTO devices (device_id, ip_address, name, mac_address, ssid, vlan_id,
-                                location, device_type, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (data["device_id"], data["ip_address"], data.get("name"), data.get("mac_address"),
-         data.get("ssid"), data.get("vlan_id"), data.get("location"),
-         data.get("device_type"), ts, ts),
+        """INSERT INTO devices (device_id, ip_address, name, mac_address, ssid, vlan_id, location,
+               device_type, model, firmware_version, hostname, desired_version, applied_version,
+               sync_status, health, consecutive_failures, last_seen_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', 0, ?, ?, ?)""",
+        (d["device_id"], d["ip_address"], d.get("name"), d.get("mac_address"), d.get("ssid"),
+         d.get("vlan_id"), d.get("location"), d.get("device_type"), d.get("model"),
+         d.get("firmware_version"), d.get("hostname"), d["desired_version"],
+         d["applied_version"], d["sync_status"], ts, ts, ts),
     )
     return cur.lastrowid
 

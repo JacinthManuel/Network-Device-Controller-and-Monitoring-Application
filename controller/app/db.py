@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS devices (
     vlan_id              INTEGER,
     location             TEXT,
     device_type          TEXT,
+    model                TEXT,
+    firmware_version     TEXT,
+    hostname             TEXT,
     desired_version      INTEGER NOT NULL DEFAULT 0,
     applied_version      INTEGER NOT NULL DEFAULT 0,
     sync_status          TEXT NOT NULL DEFAULT 'synced'
@@ -37,6 +40,9 @@ CREATE TABLE IF NOT EXISTS status_history (
 CREATE INDEX IF NOT EXISTS idx_history_device ON status_history(device_pk, id DESC);
 """
 
+# Columns added after the first release; applied to databases created earlier.
+ADDED_COLUMNS = {"model": "TEXT", "firmware_version": "TEXT", "hostname": "TEXT"}
+
 
 def connect() -> sqlite3.Connection:
     path = get_settings().db_path
@@ -47,11 +53,19 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(devices)")}
+    for column, col_type in ADDED_COLUMNS.items():
+        if column not in existing:
+            conn.execute(f"ALTER TABLE devices ADD COLUMN {column} {col_type}")
+
+
 def init_db() -> None:
     conn = connect()
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        _migrate(conn)
         conn.commit()
     finally:
         conn.close()

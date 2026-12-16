@@ -37,8 +37,8 @@ class ConfigFields(BaseModel):
 
 
 class DeviceCreate(ConfigFields):
+    """Onboarding request. The device's identity is read from the device itself over gRPC."""
     ip_address: str
-    device_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
 
     @field_validator("ip_address")
     @classmethod
@@ -80,6 +80,9 @@ class DeviceOut(BaseModel):
     vlan_id: Optional[int]
     location: Optional[str]
     device_type: Optional[str]
+    model: Optional[str]
+    firmware_version: Optional[str]
+    hostname: Optional[str]
     desired_version: int
     applied_version: int
     sync_status: str
