@@ -1,3 +1,10 @@
+x-device: &device
+  build:
+    context: .
+    dockerfile: device/Dockerfile
+  image: wlan-device:latest
+  expose: ["50051"]
+
 services:
   controller:
     build:
@@ -13,6 +20,36 @@ services:
       ctrlnet:
         ipv4_address: 172.28.0.2
 
+  device1:
+    <<: *device
+    environment: { DEVICE_ID: device-001 }
+    volumes: [device1_data:/data]
+    networks: { ctrlnet: { ipv4_address: 172.28.0.11 } }
+
+  device2:
+    <<: *device
+    environment: { DEVICE_ID: device-002 }
+    volumes: [device2_data:/data]
+    networks: { ctrlnet: { ipv4_address: 172.28.0.12 } }
+
+  device3:
+    <<: *device
+    environment: { DEVICE_ID: device-003 }
+    volumes: [device3_data:/data]
+    networks: { ctrlnet: { ipv4_address: 172.28.0.13 } }
+
+  device4:
+    <<: *device
+    environment: { DEVICE_ID: device-004 }
+    volumes: [device4_data:/data]
+    networks: { ctrlnet: { ipv4_address: 172.28.0.14 } }
+
+  device5:
+    <<: *device
+    environment: { DEVICE_ID: device-005 }
+    volumes: [device5_data:/data]
+    networks: { ctrlnet: { ipv4_address: 172.28.0.15 } }
+
 networks:
   ctrlnet:
     driver: bridge
@@ -21,3 +58,8 @@ networks:
 
 volumes:
   controller_data: {}
+  device1_data: {}
+  device2_data: {}
+  device3_data: {}
+  device4_data: {}
+  device5_data: {}
