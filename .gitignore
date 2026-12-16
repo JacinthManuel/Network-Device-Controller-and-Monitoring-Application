@@ -6,3 +6,8 @@ node_modules/
 .env
 *_pb2*.py
 .DS_Store
+device/app/gen/
+.pytest_cache/
+*.db-wal
+*.db-shm
+controller/app/gen/
