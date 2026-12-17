@@ -36,6 +36,8 @@ export const api = {
   config: (id) => request(`/api/devices/${id}/config`),
   updateConfig: (id, fields) => request(`/api/devices/${id}/config`, json("PUT", fields)),
   sync: (id) => request(`/api/devices/${id}/sync`, { method: "POST" }),
+  check: (id) => request(`/api/devices/${id}/health-check`, { method: "POST" }),
+  monitor: () => request("/api/monitor"),
   history: (id) => request(`/api/devices/${id}/history?limit=50`),
   remove: (id) => request(`/api/devices/${id}`, { method: "DELETE" }),
 };

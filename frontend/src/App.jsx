@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
 import SummaryCards from "./components/SummaryCards.jsx";
 import OnboardForm from "./components/OnboardForm.jsx";
@@ -9,6 +9,7 @@ import EditModal from "./components/EditModal.jsx";
 import HistoryModal from "./components/HistoryModal.jsx";
 import ConfirmModal from "./components/ConfirmModal.jsx";
 import Toasts from "./components/Toasts.jsx";
+import { ago } from "./utils.js";
 
 const REFRESH_MS = 10000;
 const DEFAULT_FILTERS = { q: "", health: "all", sync: "all" };
@@ -23,6 +24,9 @@ export default function App() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [toasts, setToasts] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  const [checkingId, setCheckingId] = useState(null);
+  const [monitor, setMonitor] = useState(null);
+  const prevHealth = useRef(null);
   const [highlightId, setHighlightId] = useState(null);
   const [detailsId, setDetailsId] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -39,9 +43,25 @@ export default function App() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [list, sum] = await Promise.all([api.listDevices(), api.summary()]);
+      const [list, sum, mon] = await Promise.all([
+        api.listDevices(), api.summary(), api.monitor().catch(() => null),
+      ]);
+      // Tell the user when a device changes health between two refreshes.
+      if (prevHealth.current) {
+        for (const d of list) {
+          const before = prevHealth.current[d.id];
+          if (!before || before === d.health) continue;
+          if (d.health === "offline") {
+            notify("error", `${d.device_id} went offline after ${d.consecutive_failures} failed health checks`);
+          } else if (d.health === "online" && before === "offline") {
+            notify("success", `${d.device_id} is back online`);
+          }
+        }
+      }
+      prevHealth.current = Object.fromEntries(list.map((d) => [d.id, d.health]));
       setDevices(list);
       setSummary(sum);
+      setMonitor(mon);
       setLoadError("");
       setUpdatedAt(new Date());
     } catch (err) {
@@ -50,7 +70,7 @@ export default function App() {
       setRefreshing(false);
       setLoaded(true);
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     refresh();
@@ -85,6 +105,21 @@ export default function App() {
       notify("error", err.message);
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function checkNow(d) {
+    setCheckingId(d.id);
+    try {
+      const r = await api.check(d.id);
+      if (r.health === "online") notify("success", `${d.device_id} answered the health check`);
+      else if (r.health === "offline") notify("error", `${d.device_id} is offline (${r.consecutive_failures} failed checks in a row)`);
+      else notify("warn", `${d.device_id} did not answer: ${r.consecutive_failures} failed check (offline after 2 in a row)`);
+      refresh();
+    } catch (err) {
+      notify("error", err.message);
+    } finally {
+      setCheckingId(null);
     }
   }
 
@@ -133,9 +168,11 @@ export default function App() {
         loaded={loaded}
         highlightId={highlightId}
         busyId={busyId}
+        checkingId={checkingId}
         onDetails={(d) => setDetailsId(d.id)}
         onEdit={setEditing}
         onSync={syncNow}
+        onCheck={checkNow}
         onHistory={setViewing}
         onDelete={setConfirming}
       />
@@ -168,6 +205,12 @@ export default function App() {
           </p>
         </ConfirmModal>
       )}
+      <footer className="monitor-bar">
+        {monitor && monitor.enabled
+          ? `Health monitor: echo every ${monitor.interval_s} s, offline after ${monitor.offline_after_failures} failed checks. ` +
+            (monitor.last_cycle_at ? `Last sweep ${ago(monitor.last_cycle_at)} (${monitor.last_cycle_ms} ms).` : "First sweep pending.")
+          : "Health monitor is not running."}
+      </footer>
       <Toasts toasts={toasts} onDismiss={dismiss} />
     </div>
   );

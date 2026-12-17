@@ -3,8 +3,8 @@ import { HealthBadge, SyncBadge } from "./Badges.jsx";
 import { ago, fmt, show } from "../utils.js";
 
 export default function DeviceTable({
-  devices, total, loaded, highlightId, busyId,
-  onDetails, onEdit, onSync, onHistory, onDelete,
+  devices, total, loaded, highlightId, busyId, checkingId,
+  onDetails, onEdit, onSync, onCheck, onHistory, onDelete,
 }) {
   useEffect(() => {
     if (highlightId) {
@@ -34,7 +34,11 @@ export default function DeviceTable({
         </thead>
         <tbody>
           {devices.map((d) => (
-            <tr key={d.id} id={`row-${d.id}`} className={d.id === highlightId ? "flash" : ""}>
+            <tr
+              key={d.id}
+              id={`row-${d.id}`}
+              className={[d.id === highlightId ? "flash" : "", d.health === "offline" ? "offline" : ""].join(" ")}
+            >
               <td>
                 <button className="name-link" onClick={() => onDetails(d)}>
                   {d.name || d.device_id}
@@ -44,6 +48,11 @@ export default function DeviceTable({
               <td>{d.ip_address}</td>
               <td>
                 <HealthBadge value={d.health} />
+                {d.consecutive_failures > 0 && (
+                  <div className="sub warn">
+                    {d.consecutive_failures} failed check{d.consecutive_failures > 1 ? "s" : ""}
+                  </div>
+                )}
               </td>
               <td>
                 <SyncBadge value={d.sync_status} title={d.last_sync_error || ""} />
@@ -55,17 +64,22 @@ export default function DeviceTable({
                 {d.applied_version} / {d.desired_version}
               </td>
               <td title={fmt(d.last_seen_at)}>{ago(d.last_seen_at)}</td>
-              <td className="row-actions">
-                <button onClick={() => onEdit(d)}>Edit</button>
-                {d.sync_status !== "synced" && (
-                  <button className="accent" disabled={busyId === d.id} onClick={() => onSync(d)}>
-                    {busyId === d.id ? "Syncing..." : "Sync now"}
+              <td>
+                <div className="btns">
+                  <button onClick={() => onEdit(d)}>Edit</button>
+                  <button disabled={checkingId === d.id} onClick={() => onCheck(d)}>
+                    {checkingId === d.id ? "Checking..." : "Check now"}
                   </button>
-                )}
-                <button onClick={() => onHistory(d)}>History</button>
-                <button className="danger" onClick={() => onDelete(d)}>
-                  Delete
-                </button>
+                  {d.sync_status !== "synced" && (
+                    <button className="accent" disabled={busyId === d.id} onClick={() => onSync(d)}>
+                      {busyId === d.id ? "Syncing..." : "Sync now"}
+                    </button>
+                  )}
+                  <button onClick={() => onHistory(d)}>History</button>
+                  <button className="danger" onClick={() => onDelete(d)}>
+                    Delete
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

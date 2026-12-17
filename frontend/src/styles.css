@@ -85,3 +85,9 @@ tr.flash td { animation: flash 3.5s ease-out; }
 .compare th, .compare td, .history th, .history td { font-size: 13px; }
 .compare tr.diff td { background: #fff8e6; }
 @media (max-width: 640px) { .detail-grid { grid-template-columns: 1fr; } }
+
+.btns { display: flex; flex-wrap: wrap; gap: 4px; max-width: 280px; }
+.btns button { padding: 5px 8px; font-size: 13px; }
+tr.offline td { background: #fff6f5; }
+.sub.warn { color: #7a5200; }
+.monitor-bar { margin-top: 14px; color: #6b7785; font-size: 12px; }

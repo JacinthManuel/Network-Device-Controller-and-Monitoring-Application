@@ -6,6 +6,7 @@ export default function SummaryCards({ summary }) {
     ["Offline", summary.offline, "bad"],
     ["Unknown", summary.unknown, "muted"],
     ["Out of sync", summary.out_of_sync, "warn"],
+    ["Unreachable", summary.device_unreachable, "bad"],
   ];
   return (
     <div className="cards">
