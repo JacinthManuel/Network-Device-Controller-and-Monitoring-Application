@@ -83,3 +83,26 @@ def summary_counts(conn) -> dict:
            FROM devices"""
     ).fetchone()
     return dict(row)
+
+
+def set_desired_version(conn, pk: int, version: int) -> None:
+    conn.execute("UPDATE devices SET desired_version = ?, updated_at = ? WHERE id = ?",
+                 (version, now(), pk))
+
+
+def mark_synced(conn, pk: int, applied_version: int) -> None:
+    """The device acknowledged: it also proves the device is alive."""
+    ts = now()
+    conn.execute(
+        """UPDATE devices SET applied_version = ?,
+               sync_status = CASE WHEN ? >= desired_version THEN 'synced' ELSE 'out_of_sync' END,
+               last_sync_error = NULL, health = 'online', consecutive_failures = 0,
+               last_seen_at = ?, updated_at = ? WHERE id = ?""",
+        (applied_version, applied_version, ts, ts, pk))
+
+
+def mark_push_failed(conn, pk: int, error: str) -> None:
+    """Delivery failed: keep the desired config, flag the device out of sync."""
+    conn.execute(
+        "UPDATE devices SET sync_status = 'out_of_sync', last_sync_error = ?, updated_at = ? WHERE id = ?",
+        (error, now(), pk))

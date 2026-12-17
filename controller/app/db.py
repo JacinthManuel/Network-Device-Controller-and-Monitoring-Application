@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS devices (
     model                TEXT,
     firmware_version     TEXT,
     hostname             TEXT,
+    last_sync_error      TEXT,
     desired_version      INTEGER NOT NULL DEFAULT 0,
     applied_version      INTEGER NOT NULL DEFAULT 0,
     sync_status          TEXT NOT NULL DEFAULT 'synced'
@@ -41,7 +42,8 @@ CREATE INDEX IF NOT EXISTS idx_history_device ON status_history(device_pk, id DE
 """
 
 # Columns added after the first release; applied to databases created earlier.
-ADDED_COLUMNS = {"model": "TEXT", "firmware_version": "TEXT", "hostname": "TEXT"}
+ADDED_COLUMNS = {"model": "TEXT", "firmware_version": "TEXT", "hostname": "TEXT",
+                 "last_sync_error": "TEXT"}
 
 
 def connect() -> sqlite3.Connection:

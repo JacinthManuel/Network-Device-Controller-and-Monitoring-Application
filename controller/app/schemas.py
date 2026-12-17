@@ -83,6 +83,7 @@ class DeviceOut(BaseModel):
     model: Optional[str]
     firmware_version: Optional[str]
     hostname: Optional[str]
+    last_sync_error: Optional[str]
     desired_version: int
     applied_version: int
     sync_status: str
@@ -93,7 +94,20 @@ class DeviceOut(BaseModel):
     updated_at: str
 
 
+class LiveConfig(BaseModel):
+    """What the device itself reports as its applied configuration."""
+    name: Optional[str]
+    mac_address: Optional[str]
+    ssid: Optional[str]
+    vlan_id: Optional[int]
+    location: Optional[str]
+    device_type: Optional[str]
+    version: int
+    updated_at: Optional[str]
+
+
 class ConfigOut(BaseModel):
+    # Controller copy (the desired configuration)
     name: Optional[str]
     mac_address: Optional[str]
     ssid: Optional[str]
@@ -103,7 +117,9 @@ class ConfigOut(BaseModel):
     desired_version: int
     applied_version: int
     sync_status: str
-    source: str  # "controller" today; Day 6 adds the live device copy
+    last_sync_error: Optional[str]
+    live: Optional[LiveConfig] = None   # device copy, only when the device answered
+    source: str                          # "device" if live was fetched, else "controller"
 
 
 class HistoryOut(BaseModel):
