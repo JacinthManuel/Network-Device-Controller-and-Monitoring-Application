@@ -15,10 +15,23 @@ services:
       DB_PATH: /data/controller.db
       LOG_LEVEL: INFO
       CORS_ORIGINS: http://localhost:3000
+      ECHO_INTERVAL_S: ${ECHO_INTERVAL_S:-60}
+      ECHO_TIMEOUT_S: ${ECHO_TIMEOUT_S:-5}
+      OFFLINE_AFTER_FAILURES: "2"
+      MONITOR_ENABLED: "true"
     volumes: [controller_data:/data]
     networks:
       ctrlnet:
         ipv4_address: 172.28.0.2
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports: ["3000:80"]
+    depends_on: [controller]
+    networks: [ctrlnet]
 
   device1:
     <<: *device

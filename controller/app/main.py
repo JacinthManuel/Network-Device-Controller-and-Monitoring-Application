@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -11,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .config import get_settings
 from .db import init_db
 from .errors import AppError
+from .monitor import HealthMonitor
 from .routes import devices, system
 
 log = logging.getLogger("controller")
@@ -25,12 +28,22 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app):
+        cfg = get_settings()
         init_db()
-        log.info("event=startup db_path=%s", settings.db_path)
-        yield
-        log.info("event=shutdown")
+        monitor = HealthMonitor(cfg)
+        _app.state.monitor = monitor
+        task = asyncio.create_task(monitor.run()) if cfg.monitor_enabled else None
+        log.info("event=startup db_path=%s monitor=%s", cfg.db_path, cfg.monitor_enabled)
+        try:
+            yield
+        finally:
+            if task:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+            log.info("event=shutdown")
 
-    app = FastAPI(title="WLAN Controller API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="WLAN Controller API", version="0.2.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                        allow_methods=["*"], allow_headers=["*"])
 

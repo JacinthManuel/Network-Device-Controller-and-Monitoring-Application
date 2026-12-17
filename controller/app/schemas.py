@@ -137,3 +137,14 @@ class SummaryOut(BaseModel):
     synced: int
     out_of_sync: int
     device_unreachable: int
+
+
+class MonitorOut(BaseModel):
+    enabled: bool
+    running: bool
+    interval_s: float
+    timeout_s: float
+    offline_after_failures: int
+    cycles: int
+    last_cycle_at: Optional[str]
+    last_cycle_ms: Optional[int]
