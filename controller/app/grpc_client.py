@@ -28,6 +28,13 @@ class ApplyResult:
     applied_at: str
 
 
+@dataclass(frozen=True)
+class EchoResult:
+    device_id: str
+    message: str
+    received_at_ms: int
+
+
 class DeviceClient:
     def __init__(self, port: int, timeout_s: float):
         self.port = port
@@ -74,3 +81,9 @@ class DeviceClient:
                 "ssid": r.ssid or None, "vlan_id": r.vlan_id or None,
                 "location": r.location or None, "device_type": r.device_type or None,
                 "version": r.version, "updated_at": r.updated_at or None}
+
+    def echo(self, ip: str, message: str = "ping") -> EchoResult:
+        """Health check: the device sends the message back together with its identity."""
+        r = self._call(ip, "Echo", device_pb2.EchoRequest(message=message))
+        log.info("event=grpc_ok method=Echo ip=%s device_id=%s", ip, r.device_id)
+        return EchoResult(r.device_id, r.message, r.received_at_ms)
