@@ -20,6 +20,14 @@ class DeviceInfo:
     config_version: int
 
 
+@dataclass(frozen=True)
+class ApplyResult:
+    success: bool
+    applied_version: int
+    message: str
+    applied_at: str
+
+
 class DeviceClient:
     def __init__(self, port: int, timeout_s: float):
         self.port = port
@@ -47,3 +55,22 @@ class DeviceClient:
         log.info("event=grpc_ok method=GetDeviceInfo ip=%s device_id=%s", ip, r.device_id)
         return DeviceInfo(r.device_id, r.model, r.firmware_version, r.hostname,
                           r.uptime_seconds, r.config_version)
+
+    def apply_configuration(self, ip: str, cfg: dict, version: int) -> ApplyResult:
+        """Push the full desired configuration. proto3 has no null, so None is sent as '' or 0."""
+        msg = device_pb2.DeviceConfiguration(
+            name=cfg.get("name") or "", mac_address=cfg.get("mac_address") or "",
+            ssid=cfg.get("ssid") or "", vlan_id=cfg.get("vlan_id") or 0,
+            location=cfg.get("location") or "", device_type=cfg.get("device_type") or "",
+            version=version)
+        r = self._call(ip, "ApplyConfiguration", device_pb2.ApplyConfigurationRequest(config=msg))
+        log.info("event=grpc_ok method=ApplyConfiguration ip=%s requested=%s success=%s applied=%s",
+                 ip, version, r.success, r.applied_version)
+        return ApplyResult(r.success, r.applied_version, r.message, r.applied_at)
+
+    def get_configuration(self, ip: str) -> dict:
+        r = self._call(ip, "GetConfiguration", device_pb2.GetConfigurationRequest())
+        return {"name": r.name or None, "mac_address": r.mac_address or None,
+                "ssid": r.ssid or None, "vlan_id": r.vlan_id or None,
+                "location": r.location or None, "device_type": r.device_type or None,
+                "version": r.version, "updated_at": r.updated_at or None}
