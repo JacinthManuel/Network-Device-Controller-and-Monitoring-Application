@@ -105,3 +105,33 @@ def test_onboarding_with_config_pushes_immediately(client, fake_client):
     body = client.post("/api/devices", json={"ip_address": "172.28.0.13", "ssid": "Lab"}).json()
     assert body["sync_status"] == "synced" and body["ssid"] == "Lab"
     assert fake_client.state["172.28.0.13"]["config"]["ssid"] == "Lab"
+
+
+def test_sync_endpoint_retries_a_failed_push(client, device, fake_client):
+    fake_client.down.add(IP)
+    put_cfg(client, device, {"ssid": "Corp"})
+    fake_client.down.clear()
+    r = client.post(f"/api/devices/{device['id']}/sync")
+    body = r.json()
+    assert r.status_code == 200 and body["sync_status"] == "synced"
+    assert body["applied_version"] == body["desired_version"] == 1
+    assert fake_client.state[IP]["config"]["ssid"] == "Corp"
+
+
+def test_sync_endpoint_reports_out_of_sync_while_device_is_down(client, device, fake_client):
+    fake_client.down.add(IP)
+    put_cfg(client, device, {"ssid": "Corp"})
+    r = client.post(f"/api/devices/{device['id']}/sync")
+    assert r.status_code == 200
+    assert r.json()["sync_status"] == "out_of_sync" and r.json()["last_sync_error"]
+
+
+def test_sync_unknown_device_is_404(client):
+    assert client.post("/api/devices/999/sync").status_code == 404
+
+
+def test_cleared_field_is_sent_as_null_and_pushed(client, device, fake_client):
+    put_cfg(client, device, {"location": "Floor 1"})
+    body = put_cfg(client, device, {"location": None}).json()
+    assert body["location"] is None and body["sync_status"] == "synced"
+    assert fake_client.state[IP]["config"]["location"] is None

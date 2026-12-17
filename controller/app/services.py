@@ -105,7 +105,7 @@ def onboard_device(conn, payload: DeviceCreate, client: DeviceClient):
     # 1. Cheap check first: no network call for an IP we already know.
     known = repo.find_by_ip(conn, ip)
     if known:
-        raise ConflictError(f"A device with IP address {ip} is already registered (id={known['id']})")
+        raise ConflictError(f"{known['device_id']} is already registered with IP address {ip}")
 
     # 2. gRPC handshake. Raises DeviceUnreachableError (502) or DeviceTimeoutError (504).
     info = client.get_device_info(ip)
@@ -114,8 +114,7 @@ def onboard_device(conn, payload: DeviceCreate, client: DeviceClient):
     known = repo.find_by_device_id(conn, info.device_id)
     if known:
         raise ConflictError(
-            f"Device {info.device_id} is already registered with IP {known['ip_address']} "
-            f"(id={known['id']})")
+            f"Device {info.device_id} is already registered with IP {known['ip_address']}")
 
     # 4. If the device already holds a configuration, adopt it as the starting point.
     extra = payload.model_dump(exclude={"ip_address"}, exclude_unset=True)
@@ -208,3 +207,9 @@ def get_history(conn, pk: int, limit: int):
 
 def get_summary(conn):
     return repo.summary_counts(conn)
+
+
+def sync_device(conn, pk: int, client: DeviceClient) -> dict:
+    """Push the desired configuration now (used by the 'Sync now' button)."""
+    _require(conn, pk)
+    return push_config(conn, pk, client)

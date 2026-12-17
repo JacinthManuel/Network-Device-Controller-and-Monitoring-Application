@@ -56,3 +56,9 @@ def update_config(device_pk: int, payload: ConfigUpdate, conn: sqlite3.Connectio
 def get_history(device_pk: int, limit: int = Query(100, ge=1, le=500),
                 conn: sqlite3.Connection = Depends(get_db)):
     return services.get_history(conn, device_pk, limit)
+
+
+@router.post("/{device_pk}/sync", response_model=DeviceOut)
+def sync_device(device_pk: int, conn: sqlite3.Connection = Depends(get_db),
+                client: DeviceClient = Depends(get_device_client)):
+    return services.sync_device(conn, device_pk, client)
