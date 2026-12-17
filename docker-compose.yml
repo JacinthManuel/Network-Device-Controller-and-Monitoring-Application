@@ -4,6 +4,13 @@ x-device: &device
     dockerfile: device/Dockerfile
   image: wlan-device:latest
   expose: ["50051"]
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "python", "-c", "import grpc;ch=grpc.insecure_channel('127.0.0.1:50051');grpc.channel_ready_future(ch).result(timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 5s
 
 services:
   controller:
@@ -20,6 +27,13 @@ services:
       OFFLINE_AFTER_FAILURES: "2"
       MONITOR_ENABLED: "true"
     volumes: [controller_data:/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       ctrlnet:
         ipv4_address: 172.28.0.2
@@ -30,7 +44,15 @@ services:
       args:
         VITE_API_URL: http://localhost:8000
     ports: ["3000:80"]
-    depends_on: [controller]
+    depends_on:
+      controller:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     networks: [ctrlnet]
 
   device1:
