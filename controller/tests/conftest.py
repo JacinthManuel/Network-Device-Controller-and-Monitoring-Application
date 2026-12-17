@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.errors import DeviceUnreachableError
-from app.grpc_client import ApplyResult, DeviceInfo
+from app.grpc_client import ApplyResult, DeviceInfo, EchoResult
 
 CONFIG_FIELDS = ("name", "mac_address", "ssid", "vlan_id", "location", "device_type")
 
@@ -21,6 +21,8 @@ class FakeDeviceClient:
         self.down = set()
         self.calls = []
         self.apply_calls = []
+        self.echo_calls = []
+        self.echo_identity = {}   # ip -> identity to answer with (simulates a wrong device)
 
     def _state(self, ip):
         return self.state.setdefault(ip, {"version": 0, "config": {}, "updated_at": None})
@@ -56,6 +58,13 @@ class FakeDeviceClient:
         return out
 
 
+    def echo(self, ip, message="ping"):
+        self.echo_calls.append(ip)
+        self._check(ip)
+        return EchoResult(device_id=self.echo_identity.get(ip, self.devices[ip]),
+                          message=message, received_at_ms=1)
+
+
 @pytest.fixture
 def fake_client():
     return FakeDeviceClient()
@@ -65,6 +74,7 @@ def fake_client():
 def client(tmp_path, monkeypatch, fake_client):
     """Each test gets an empty SQLite file and the fake gRPC client."""
     monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.setenv("MONITOR_ENABLED", "false")   # tests drive checks by hand
     from app.dependencies import get_device_client
     from app.main import app
     app.dependency_overrides[get_device_client] = lambda: fake_client
