@@ -34,10 +34,12 @@ def test_delete_then_404(client, device):
 def test_history_is_newest_first(client, device):
     client.put(f"/api/devices/{device['id']}/config", json={"ssid": "Corp"})
     rows = client.get(f"/api/devices/{device['id']}/history").json()
-    assert [r["status"] for r in rows] == ["config_changed", "online", "registered"]
+    assert [r["status"] for r in rows] == ["synced", "config_changed", "online", "registered"]
 
 
-def test_summary_counts(client, device):
+def test_summary_counts(client, device, fake_client):
+    fake_client.down.add("172.28.0.11")
     client.put(f"/api/devices/{device['id']}/config", json={"ssid": "Corp"})
     s = client.get("/api/summary").json()
-    assert s["total"] == 1 and s["online"] == 1 and s["unknown"] == 0 and s["out_of_sync"] == 1
+    assert s["total"] == 1 and s["online"] == 1 and s["unknown"] == 0
+    assert s["out_of_sync"] == 1 and s["synced"] == 0

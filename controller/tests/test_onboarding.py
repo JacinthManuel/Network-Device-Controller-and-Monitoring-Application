@@ -16,12 +16,13 @@ def test_onboard_reads_identity_from_the_device(client):
     assert body["sync_status"] == "synced" and body["desired_version"] == 0
 
 
-def test_onboard_with_config_fields_is_pending_push(client):
+def test_onboard_with_config_fields_is_pushed_immediately(client, fake_client):
     r = client.post("/api/devices", json={"ip_address": "172.28.0.11", "ssid": "Corp", "vlan_id": 10})
     body = r.json()
     assert r.status_code == 201
-    assert body["ssid"] == "Corp" and body["sync_status"] == "out_of_sync"
-    assert body["desired_version"] == 1 and body["applied_version"] == 0
+    assert body["ssid"] == "Corp" and body["sync_status"] == "synced"
+    assert body["desired_version"] == 1 and body["applied_version"] == 1
+    assert fake_client.state["172.28.0.11"]["config"]["ssid"] == "Corp"
 
 
 def test_device_id_in_request_body_is_rejected(client):

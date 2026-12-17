@@ -5,11 +5,12 @@ def cfg(client, device, body):
     return client.put(f"/api/devices/{device['id']}/config", json=body)
 
 
-def test_valid_config_bumps_version_and_marks_out_of_sync(client, device):
+def test_valid_config_bumps_version_and_is_delivered(client, device):
     r = cfg(client, device, {"ssid": "Corp-WiFi", "vlan_id": 20, "device_type": "switch"})
     assert r.status_code == 200
     body = r.json()
-    assert body["desired_version"] == 1 and body["sync_status"] == "out_of_sync"
+    assert body["desired_version"] == 1 and body["applied_version"] == 1
+    assert body["sync_status"] == "synced"
 
 
 def test_identical_config_does_not_bump_version(client, device):
