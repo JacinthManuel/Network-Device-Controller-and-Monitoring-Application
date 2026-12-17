@@ -29,8 +29,9 @@ def get_device(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
 
 
 @router.put("/{device_pk}", response_model=DeviceOut)
-def update_device(device_pk: int, payload: DeviceUpdate, conn: sqlite3.Connection = Depends(get_db)):
-    return services.update_device(conn, device_pk, payload)
+def update_device(device_pk: int, payload: DeviceUpdate, conn: sqlite3.Connection = Depends(get_db),
+                  client: DeviceClient = Depends(get_device_client)):
+    return services.update_device(conn, device_pk, payload, client)
 
 
 @router.delete("/{device_pk}", status_code=204)
@@ -40,13 +41,15 @@ def delete_device(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
 
 
 @router.get("/{device_pk}/config", response_model=ConfigOut)
-def get_config(device_pk: int, conn: sqlite3.Connection = Depends(get_db)):
-    return services.get_config(conn, device_pk)
+def get_config(device_pk: int, conn: sqlite3.Connection = Depends(get_db),
+               client: DeviceClient = Depends(get_device_client)):
+    return services.get_config(conn, device_pk, client)
 
 
 @router.put("/{device_pk}/config", response_model=ConfigOut)
-def update_config(device_pk: int, payload: ConfigUpdate, conn: sqlite3.Connection = Depends(get_db)):
-    return services.update_config(conn, device_pk, payload)
+def update_config(device_pk: int, payload: ConfigUpdate, conn: sqlite3.Connection = Depends(get_db),
+                  client: DeviceClient = Depends(get_device_client)):
+    return services.update_config(conn, device_pk, payload, client)
 
 
 @router.get("/{device_pk}/history", response_model=list[HistoryOut])
