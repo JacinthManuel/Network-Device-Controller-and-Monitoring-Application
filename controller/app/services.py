@@ -6,6 +6,7 @@ from . import repository as repo
 from .errors import (BadRequestError, ConflictError, DeviceTimeoutError,
                      DeviceUnreachableError, NotFoundError)
 from .grpc_client import DeviceClient
+from .locks import device_lock
 from .schemas import ConfigUpdate, DeviceCreate, DeviceUpdate
 
 log = logging.getLogger("controller.services")
@@ -42,6 +43,12 @@ def _push_failed(conn, pk: int, reason: str) -> None:
 
 
 def push_config(conn, pk: int, client: DeviceClient) -> dict:
+    """Serialise pushes per device: the health monitor and an API request can target the same one."""
+    with device_lock(pk):
+        return _push_config(conn, pk, client)
+
+
+def _push_config(conn, pk: int, client: DeviceClient) -> dict:
     """Send the desired configuration to the device and record the outcome.
 
     Delivery problems never raise: the desired config is kept, the device is marked

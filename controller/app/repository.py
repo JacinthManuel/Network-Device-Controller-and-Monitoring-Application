@@ -106,3 +106,23 @@ def mark_push_failed(conn, pk: int, error: str) -> None:
     conn.execute(
         "UPDATE devices SET sync_status = 'out_of_sync', last_sync_error = ?, updated_at = ? WHERE id = ?",
         (error, now(), pk))
+
+
+def list_device_ids(conn) -> list:
+    return [r["id"] for r in conn.execute("SELECT id FROM devices ORDER BY id")]
+
+
+def record_echo_success(conn, pk: int) -> None:
+    conn.execute(
+        "UPDATE devices SET health = 'online', consecutive_failures = 0, last_seen_at = ? WHERE id = ?",
+        (now(), pk))
+
+
+def record_echo_failure(conn, pk: int, failures: int, health: str) -> None:
+    conn.execute(
+        "UPDATE devices SET consecutive_failures = ?, health = ? WHERE id = ?",
+        (failures, health, pk))
+
+
+def set_sync_status(conn, pk: int, status: str) -> None:
+    conn.execute("UPDATE devices SET sync_status = ?, updated_at = ? WHERE id = ?", (status, now(), pk))
