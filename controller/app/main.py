@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
         init_db()
         monitor = HealthMonitor(cfg)
         _app.state.monitor = monitor
+        _app.state.started_at = time.time()
         task = asyncio.create_task(monitor.run()) if cfg.monitor_enabled else None
         log.info("event=startup db_path=%s monitor=%s", cfg.db_path, cfg.monitor_enabled)
         try:

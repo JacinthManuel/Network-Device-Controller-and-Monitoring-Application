@@ -148,3 +148,24 @@ class MonitorOut(BaseModel):
     cycles: int
     last_cycle_at: Optional[str]
     last_cycle_ms: Optional[int]
+
+
+class ControllerOut(BaseModel):
+    name: str
+    version: str
+    status: str
+    address: Optional[str]
+    api_port: int
+    uptime_seconds: int
+    started_at: str
+    database_path: str
+    database_size_bytes: int
+    devices_managed: int
+    monitor_enabled: bool
+    monitor_running: bool
+    echo_interval_s: float
+    echo_timeout_s: float
+    offline_after_failures: int
+    monitor_cycles: int
+    last_cycle_at: Optional[str]
+    last_cycle_ms: Optional[int]
