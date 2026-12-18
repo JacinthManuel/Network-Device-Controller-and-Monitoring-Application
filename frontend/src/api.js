@@ -37,6 +37,7 @@ export const api = {
   updateConfig: (id, fields) => request(`/api/devices/${id}/config`, json("PUT", fields)),
   sync: (id) => request(`/api/devices/${id}/sync`, { method: "POST" }),
   check: (id) => request(`/api/devices/${id}/health-check`, { method: "POST" }),
+  controller: () => request("/api/controller"),
   monitor: () => request("/api/monitor"),
   history: (id) => request(`/api/devices/${id}/history?limit=50`),
   remove: (id) => request(`/api/devices/${id}`, { method: "DELETE" }),

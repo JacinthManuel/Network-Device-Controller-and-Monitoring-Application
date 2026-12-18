@@ -91,3 +91,11 @@ tr.flash td { animation: flash 3.5s ease-out; }
 tr.offline td { background: #fff6f5; }
 .sub.warn { color: #7a5200; }
 .monitor-bar { margin-top: 14px; color: #6b7785; font-size: 12px; }
+
+.ctl-panel { background: #fff; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; border-left: 4px solid #1f6feb; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.ctl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ctl-head .sub { margin: 0; }
+.ctl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+.ctl-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #6b7785; }
+.ctl-value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+.ctl-value.small { font-size: 14px; font-weight: 600; }

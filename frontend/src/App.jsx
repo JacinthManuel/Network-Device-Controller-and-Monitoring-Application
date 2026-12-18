@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
+import ControllerPanel from "./components/ControllerPanel.jsx";
 import SummaryCards from "./components/SummaryCards.jsx";
 import OnboardForm from "./components/OnboardForm.jsx";
 import Filters from "./components/Filters.jsx";
@@ -26,6 +27,7 @@ export default function App() {
   const [busyId, setBusyId] = useState(null);
   const [checkingId, setCheckingId] = useState(null);
   const [monitor, setMonitor] = useState(null);
+  const [controller, setController] = useState(null);
   const prevHealth = useRef(null);
   const [highlightId, setHighlightId] = useState(null);
   const [detailsId, setDetailsId] = useState(null);
@@ -43,8 +45,8 @@ export default function App() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [list, sum, mon] = await Promise.all([
-        api.listDevices(), api.summary(), api.monitor().catch(() => null),
+      const [list, sum, mon, ctl] = await Promise.all([
+        api.listDevices(), api.summary(), api.monitor().catch(() => null), api.controller().catch(() => null),
       ]);
       // Tell the user when a device changes health between two refreshes.
       if (prevHealth.current) {
@@ -62,6 +64,7 @@ export default function App() {
       setDevices(list);
       setSummary(sum);
       setMonitor(mon);
+      setController(ctl);
       setLoadError("");
       setUpdatedAt(new Date());
     } catch (err) {
@@ -151,6 +154,7 @@ export default function App() {
         </div>
       )}
 
+      <ControllerPanel info={controller} error={loadError} />
       <SummaryCards summary={summary} />
       <OnboardForm devices={devices} onDone={refresh} onShow={showDevice} notify={notify} />
       <Filters
