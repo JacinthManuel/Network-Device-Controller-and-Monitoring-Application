@@ -1,6 +1,8 @@
 """Business rules. Routes call this layer; this layer calls the repository and gRPC client."""
 import logging
+import os
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 from . import repository as repo
 from .errors import (BadRequestError, ConflictError, DeviceTimeoutError,
@@ -207,9 +209,19 @@ def update_config(conn, pk: int, payload: ConfigUpdate, client: DeviceClient):
     return _config_view(repo.get_device(conn, pk))
 
 
-def get_history(conn, pk: int, limit: int):
+def get_history(conn, pk: int, limit: int = 10, offset: int = 0):
     _require(conn, pk)
-    return [dict(r) for r in repo.list_history(conn, pk, limit)]
+    return {
+        "items": [dict(r) for r in repo.list_history(conn, pk, limit, offset)],
+        "total": repo.count_history(conn, pk),
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def get_events(conn, limit: int = 10, offset: int = 0, status=None, device_pk=None):
+    total, rows = repo.list_events(conn, limit, offset, status, device_pk)
+    return {"items": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
 def get_summary(conn):
@@ -220,3 +232,85 @@ def sync_device(conn, pk: int, client: DeviceClient) -> dict:
     """Push the desired configuration now (used by the 'Sync now' button)."""
     _require(conn, pk)
     return push_config(conn, pk, client)
+
+
+def _compare(row, client: DeviceClient) -> dict:
+    """Compare one controller record with what the device itself reports over gRPC (no database access)."""
+    record = {k: row[k] for k in ("device_id", "ip_address", *repo.CONFIG_COLUMNS,
+                                  "desired_version", "applied_version", "sync_status", "health")}
+    device, error = None, None
+    try:
+        info = client.get_device_info(row["ip_address"])
+        live = client.get_configuration(row["ip_address"])
+        device = {"device_id": info.device_id, "model": info.model,
+                  "firmware_version": info.firmware_version, "hostname": info.hostname,
+                  "uptime_seconds": info.uptime_seconds, "config": live}
+    except DELIVERY_ERRORS as exc:
+        error = exc.detail
+
+    checks = []
+    if device:
+        def add(field, controller_value, device_value):
+            checks.append({"field": field, "controller": controller_value,
+                           "device": device_value, "match": controller_value == device_value})
+        # Before any configuration exists (versions 0 and 0), the controller's default name (the device ID)
+        # is only a display label. It is not a configuration value, so it is compared as "not set".
+        unconfigured = row["desired_version"] == 0 and row["applied_version"] == 0
+        add("device_id", row["device_id"], device["device_id"])
+        for key in repo.CONFIG_COLUMNS:
+            controller_value = row[key]
+            if unconfigured and key == "name" and controller_value == row["device_id"]:
+                controller_value = None
+            add(key, controller_value, device["config"].get(key))
+        add("version", row["applied_version"], device["config"]["version"])
+    return {"controller_record": record, "device_reachable": device is not None,
+            "device_error": error, "device": device, "checks": checks,
+            "all_match": bool(checks) and all(c["match"] for c in checks)}
+
+
+def verify_device(conn, pk: int, client: DeviceClient) -> dict:
+    """One device: controller SQLite record vs the device's own stored configuration."""
+    return _compare(_require(conn, pk), client)
+
+
+def database_report(conn, client: DeviceClient, db_path: str) -> dict:
+    """Controller database facts plus a cross-check of every device (the gRPC calls run concurrently)."""
+    rows = repo.list_devices(conn)            # read in this thread, then no connection is shared
+    with ThreadPoolExecutor(max_workers=max(1, min(len(rows), 10))) as pool:
+        results = list(pool.map(lambda r: _compare(r, client), rows))
+    devices = [{"id": r["id"], "device_id": r["device_id"], "name": r["name"],
+                "ip_address": r["ip_address"], **res} for r, res in zip(rows, results)]
+    reachable = sum(1 for d in devices if d["device_reachable"])
+    matched = sum(1 for d in devices if d["all_match"])
+    try:
+        size = os.path.getsize(db_path)
+    except OSError:
+        size = 0
+    return {
+        "controller": {"path": db_path, "size_bytes": size, "tables": repo.table_counts(conn)},
+        "devices": devices,
+        "summary": {"total": len(devices), "reachable": reachable, "matched": matched,
+                    "mismatched": reachable - matched, "unreachable": len(devices) - reachable},
+    }
+
+
+def discover(conn, client: DeviceClient, ips: list) -> list:
+    """Probe each IP with GetDeviceInfo (concurrently) and flag the ones already onboarded."""
+    if not ips:
+        return []
+    registered = {r["ip_address"]: r["id"] for r in repo.list_devices(conn)}
+
+    def probe(ip):
+        try:
+            info = client.get_device_info(ip)
+            result = {"reachable": True, "device_id": info.device_id, "model": info.model, "error": None}
+        except DELIVERY_ERRORS as exc:
+            result = {"reachable": False, "device_id": None, "model": None, "error": exc.detail}
+        return {"ip": ip, **result}
+
+    with ThreadPoolExecutor(max_workers=min(len(ips), 10)) as pool:
+        results = list(pool.map(probe, ips))
+    for r in results:
+        r["registered_id"] = registered.get(r["ip"])
+        r["registered"] = r["registered_id"] is not None
+    return results
