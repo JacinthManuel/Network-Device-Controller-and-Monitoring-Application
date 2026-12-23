@@ -1,9 +1,3 @@
-cd ~/wlan-controller
-git pull          # in case you edited the README on GitHub; avoids a conflict later
-
-cat > README.md <<'EOF'
-# wlan-controller
-
 A simplified cloud-managed WLAN controller. A FastAPI controller onboards, configures and monitors five
 simulated network devices. The controller and devices talk over gRPC with Protocol Buffers, both sides keep
 their data in SQLite, and a React dashboard drives everything through REST. The whole system runs in Docker
